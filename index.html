@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <!-- Viewport y configuración adaptativa para escritorio, tablet y iPhone/iOS -->
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MY MUSIC" />
+  <meta name="theme-color" content="#090a0f" />
+  <title>MY MUSIC — Reproductor Musical Personal y Offline</title>
+
+  <!-- Tipografía Inter y Tailwind CSS -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              400: '#818cf8',
+              500: '#6366f1',
+              600: '#4f46e5',
+              accent: '#38bdf8',
+              violet: '#8b5cf6',
+            },
+            surface: {
+              950: '#07080c',
+              900: '#0d0f17',
+              850: '#131622',
+              800: '#191d2d',
+              700: '#24293f',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Reglas base y optimización táctil / iOS safe-areas */
+    :root {
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+    }
+
+    html, body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+/* ... existing code ... -->
+    .pb-safe {
+      padding-bottom: calc(1rem + var(--sab));
+    }
+
+    .pt-safe {
+      padding-top: calc(1.25rem + env(safe-area-inset-top, 20px));
+    }
+  </style>
+</head>
+
+<body class="bg-surface-950 text-slate-100 antialiased selection:bg-indigo-500/30 selection:text-indigo-200 overflow-x-hidden">
+  <!-- Contenedor raíz de la aplicación -->
+  <div id="app" class="min-h-screen flex flex-col bg-surface-950 text-slate-100 transition-colors duration-200">
+
+    <!-- Banner de estado de conexión y notificaciones -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-3 sm:px-0"></div>
+
+    <!-- Barra superior móvil (visible en pantallas pequeñas / iPhone / App instalada) -->
+    <header class="lg:hidden sticky top-0 z-50 pt-safe bg-surface-900/95 backdrop-blur-xl border-b border-white/10 px-4 pb-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-violet-500 to-sky-400 flex items-center justify-center shadow-lg shadow-indigo-500/25">
+          <!-- Icono nota musical -->
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-bold text-base tracking-tight leading-none">MY MUSIC</h1>
+          <span id="mobile-offline-badge" class="text-[11px] text-emerald-400 font-medium">Offline listo</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="mobile-import-btn" type="button" class="px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white text-xs font-semibold flex items-center gap-1.5 shadow-md shadow-indigo-600/25 transition touch-manipulation">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+          </svg>
+          <span>Importar</span>
+        </button>
+        <button id="mobile-menu-btn" type="button" aria-label="Abrir menú" class="p-3 rounded-xl bg-surface-800 hover:bg-surface-700 active:scale-95 text-slate-200 transition touch-manipulation">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Layout principal: Sidebar + Área central -->
+    <div class="flex-1 flex min-h-0 relative pb-36 sm:pb-28">
+
+      <!-- Overlay móvil para sidebar -->
+      <div id="sidebar-overlay" class="fixed inset-0 z-[55] bg-black/65 backdrop-blur-xs hidden lg:hidden"></div>
+
+      <!-- Barra lateral de navegación -->
+      <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-[60] w-72 lg:w-64 xl:w-72 shrink-0 bg-surface-900/95 lg:bg-surface-900 border-r border-white/10 flex flex-col justify-between transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out pt-safe lg:pt-0">
+        <div class="p-4 flex flex-col gap-5 overflow-y-auto">
+          <!-- Cabecera móvil dentro del menú lateral con botón cerrar accesible -->
+          <div class="flex lg:hidden items-center justify-between pb-2 border-b border-white/10">
+            <span class="font-bold text-sm tracking-tight text-indigo-300">Menú MY MUSIC</span>
+            <button id="close-sidebar-btn" type="button" aria-label="Cerrar menú" class="p-2.5 rounded-xl bg-surface-800 hover:bg-surface-700 text-slate-200 touch-manipulation">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+          </div>
+
+          <!-- Marca escritorio -->
+          <div class="hidden lg:flex items-center justify-between px-2 pt-2">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-sky-400 flex items-center justify-center shadow-lg shadow-indigo-500/30">
+                <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z"/>
+                </svg>
+              </div>
+              <div>
+                <h1 class="font-extrabold text-lg tracking-tight leading-tight">MY MUSIC</h1>
+                <p class="text-[11px] text-slate-400">Tu música · 100% local</p>
+              </div>
+            </div>
+            <span id="desktop-net-dot" title="Estado de red" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+          </div>
+
+          <!-- Botones de importación -->
+          <div class="space-y-2">
+            <button id="import-files-btn" type="button" class="w-full py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 active:scale-[0.99] text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/25 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+              </svg>
+              <span>Importar archivos</span>
+            </button>
+
+            <button id="import-folder-btn" type="button" class="w-full py-2 px-3.5 rounded-xl bg-surface-800 hover:bg-surface-700 border border-white/10 text-slate-200 font-medium text-xs flex items-center justify-center gap-2 transition">
+              <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/>
+              </svg>
+              <span>Importar carpeta</span>
+            </button>
+          </div>
+
+          <!-- Navegación principal -->
+          <nav aria-label="Secciones de la biblioteca" class="space-y-1">
+            <p class="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Biblioteca</p>
+
+            <button data-nav="all" type="button" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition">
+              <span class="flex items-center gap-3">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z"/></svg>
+                Todas las canciones
+              </span>
+              <span id="count-all" class="text-xs px-2 py-0.5 rounded-full bg-white/10 text-slate-300">0</span>
+            </button>
+
+            <button data-nav="albums" type="button" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition">
+              <span class="flex items-center gap-3">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v10.55A4 4 0 1014 17V7h4V3h-6z"/></svg>
+                Álbumes
+              </span>
+            </button>
+
+            <button data-nav="artists" type="button" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition">
+              <span class="flex items-center gap-3">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                Artistas
+              </span>
+            </button>
+
+            <button data-nav="favorites" type="button" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition">
+              <span class="flex items-center gap-3">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
+                Favoritos
+              </span>
+              <span id="count-favorites" class="text-xs px-2 py-0.5 rounded-full bg-white/10 text-slate-300">0</span>
+            </button>
+
+            <button data-nav="playlists" type="button" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition">
+              <span class="flex items-center gap-3">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h10m-10 4h7"/></svg>
+                Listas de reproducción
+              </span>
+              <span id="count-playlists" class="text-xs px-2 py-0.5 rounded-full bg-white/10 text-slate-300">0</span>
+            </button>
+
+            <button data-nav="recent" type="button" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition">
+              <span class="flex items-center gap-3">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                Reproducidas recientemente
+              </span>
+            </button>
+
+            <button data-nav="added" type="button" class="nav-item w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition">
+              <span class="flex items-center gap-3">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                Agregadas recientemente
+              </span>
+            </button>
+          </nav>
+
+          <!-- Acceso rápido a listas creadas -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between px-3">
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Mis listas</p>
+              <button id="quick-new-playlist-btn" type="button" title="Nueva lista" class="text-indigo-400 hover:text-indigo-300 text-xs font-semibold flex items-center gap-0.5">
+                <span>+ Crear</span>
+              </button>
+            </div>
+            <div id="sidebar-playlists-list" class="space-y-1 max-h-40 overflow-y-auto pr-1"></div>
+          </div>
+
+          <div class="border-t border-white/10 pt-3">
+            <button data-nav="settings" type="button" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              Configuración
+            </button>
+          </div>
+        </div>
+
+        <!-- Estado de almacenamiento local -->
+        <div class="p-4 border-t border-white/10 bg-surface-950/50">
+          <div class="flex items-center justify-between text-xs mb-1.5">
+            <span class="text-slate-400">Almacenamiento local</span>
+            <span id="sidebar-storage-used" class="font-semibold text-indigo-300">0 MB</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+            <div id="sidebar-storage-bar" class="h-full bg-gradient-to-r from-indigo-500 to-violet-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <p id="sidebar-storage-quota" class="text-[11px] text-slate-400 mt-1.5 truncate">Solo tus archivos importados</p>
+        </div>
+      </aside>
+
+      <!-- Área principal de contenido -->
+      <main id="main-content" class="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 overflow-y-auto">
+        <div class="max-w-7xl mx-auto space-y-6">
+
+          <!-- Cabecera con buscador inteligente y controles de vista -->
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <h2 id="section-title" class="text-2xl sm:text-3xl font-bold tracking-tight">Todas las canciones</h2>
+              <p id="section-subtitle" class="text-sm text-slate-400 mt-0.5">Biblioteca personal guardada en tu dispositivo</p>
+            </div>
+
+            <!-- Buscador estricto en biblioteca local -->
+            <div class="relative w-full md:w-96">
+              <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+              </svg>
+              <input
+                id="search-input"
+                type="search"
+                autocomplete="off"
+                placeholder="Buscar por canción, artista o álbum..."
+                class="w-full pl-10 pr-9 py-2.5 rounded-xl bg-surface-850 border border-white/10 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 outline-none text-sm placeholder:text-slate-400 transition"
+              />
+              <button id="clear-search-btn" type="button" title="Limpiar búsqueda" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-white">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Barra de herramientas: ordenamiento, vista lista/cuadrícula, reproducir todo -->
+          <div id="library-toolbar" class="flex flex-wrap items-center justify-between gap-3 bg-surface-850/70 border border-white/10 rounded-2xl p-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="play-all-btn" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 transition">
+                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                <span>Reproducir</span>
+              </button>
+
+              <button id="shuffle-play-btn" type="button" class="px-3.5 py-2 rounded-xl bg-surface-800 hover:bg-surface-700 border border-white/10 text-slate-200 text-xs sm:text-sm font-medium flex items-center gap-2 transition">
+                <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+                <span>Aleatorio</span>
+              </button>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+              <label for="sort-select" class="text-xs text-slate-400 hidden sm:inline">Ordenar:</label>
+              <select id="sort-select" class="px-3 py-2 rounded-xl bg-surface-800 border border-white/10 text-xs sm:text-sm text-slate-100 outline-none focus:border-indigo-500">
+                <option value="addedDesc">Fecha de incorporación (recientes)</option>
+                <option value="addedAsc">Fecha de incorporación (antiguos)</option>
+                <option value="titleAsc">Nombre (A–Z)</option>
+                <option value="titleDesc">Nombre (Z–A)</option>
+                <option value="artistAsc">Artista (A–Z)</option>
+                <option value="albumAsc">Álbum (A–Z)</option>
+              </select>
+
+              <!-- Alternar vista lista / cuadrícula -->
+              <div class="flex items-center bg-surface-800 rounded-xl p-1 border border-white/10">
+                <button id="view-list-btn" type="button" title="Vista de lista" class="p-1.5 rounded-lg transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+                </button>
+                <button id="view-grid-btn" type="button" title="Vista de cuadrícula" class="p-1.5 rounded-lg transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Zona de arrastre para soltar archivos directamente -->
+          <div id="dropzone-banner" class="border-2 border-dashed border-white/10 hover:border-indigo-500/50 rounded-2xl p-4 bg-surface-850/40 flex flex-col sm:flex-row items-center justify-between gap-3 transition">
+            <div class="flex items-center gap-3 text-center sm:text-left">
+              <div class="w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-400 flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+              </div>
+              <div>
+                <p class="text-sm font-medium">Arrastrá tus archivos de audio aquí o importalos desde tu dispositivo</p>
+                <p class="text-xs text-slate-400">MP3, WAV, FLAC, M4A, AAC, OGG, OPUS, AIFF · Se guardan localmente en tu navegador</p>
+              </div>
+            </div>
+            <button id="dropzone-import-btn" type="button" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold shrink-0 transition">
+              Seleccionar música
+            </button>
+          </div>
+
+          <!-- Progreso de importación -->
+          <div id="import-progress-box" class="hidden bg-surface-850 border border-indigo-500/30 rounded-2xl p-4 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span id="import-progress-label" class="font-medium text-indigo-300">Procesando archivos...</span>
+              <span id="import-progress-pct" class="font-bold text-slate-200">0%</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-surface-950 overflow-hidden">
+              <div id="import-progress-bar" class="h-full bg-gradient-to-r from-indigo-500 via-violet-500 to-sky-400 transition-all duration-150" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- Contenedor dinámico de vistas -->
+          <div id="view-container" class="animate-fade-in"></div>
+        </div>
+      </main>
+    </div>
+
+    <!-- Reproductor fijo en la parte inferior -->
+    <footer id="player-bar" class="fixed bottom-0 inset-x-0 z-40 pb-safe bg-surface-900/95 backdrop-blur-xl border-t border-white/10 shadow-2xl">
+      <!-- Barra de progreso superior interactiva -->
+      <div class="px-3 sm:px-6 pt-2 flex items-center gap-2.5">
+        <span id="current-time" class="text-[11px] font-mono text-slate-400 w-10 text-right tabular-nums">0:00</span>
+        <input
+          id="seek-slider"
+          type="range"
+          min="0"
+          max="1000"
+          value="0"
+          aria-label="Posición de reproducción"
+          class="music-slider flex-1 rounded-full"
+          style="background: linear-gradient(to right, #818cf8 0%, rgba(255,255,255,0.12) 0%);"
+        />
+        <span id="total-duration" class="text-[11px] font-mono text-slate-400 w-10 tabular-nums">0:00</span>
+      </div>
+
+      <!-- Controles principales del reproductor -->
+      <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-3">
+
+        <!-- Información de la canción actual -->
+        <div class="flex items-center gap-3 min-w-0 w-full sm:w-1/3">
+          <div id="player-cover" class="w-12 h-12 rounded-xl bg-surface-800 border border-white/10 flex items-center justify-center overflow-hidden shrink-0 shadow-md">
+            <svg class="w-6 h-6 text-indigo-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z"/>
+            </svg>
+          </div>
+          <div class="min-w-0 flex-1">
+            <p id="player-title" class="text-sm font-semibold truncate">Ninguna canción seleccionada</p>
+            <p id="player-artist" class="text-xs text-slate-400 truncate">Importá tus archivos para comenzar</p>
+          </div>
+          <button id="player-fav-btn" type="button" title="Marcar favorita" class="p-2 rounded-xl text-slate-400 hover:text-rose-400 transition shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
+          </button>
+        </div>
+
+        <!-- Controles centrales de reproducción -->
+        <div class="flex items-center justify-center gap-1.5 sm:gap-3 shrink-0">
+          <button id="shuffle-btn" type="button" title="Modo aleatorio" class="hidden sm:inline-flex p-2 rounded-xl text-slate-400 hover:text-white transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+          </button>
+
+          <button id="seek-back-btn" type="button" title="Retroceder 10 segundos" class="hidden md:inline-flex p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/5 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12.066 11.2a1 1 0 000 1.6l5.334 4A1 1 0 0019 16V8a1 1 0 00-1.6-.8l-5.333 4zM4.066 11.2a1 1 0 000 1.6l5.334 4A1 1 0 0011 16V8a1 1 0 00-1.6-.8l-5.334 4z"/></svg>
+          </button>
+
+          <button id="prev-btn" type="button" title="Canción anterior" class="p-2.5 rounded-xl text-slate-200 hover:text-white hover:bg-white/10 active:scale-95 transition">
+            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+          </button>
+
+          <button id="play-pause-btn" type="button" aria-label="Reproducir o pausar" class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white flex items-center justify-center shadow-lg shadow-indigo-600/35 transition">
+            <svg id="play-icon" class="w-5 h-5 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <svg id="pause-icon" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+          </button>
+
+          <button id="next-btn" type="button" title="Siguiente canción" class="p-2.5 rounded-xl text-slate-200 hover:text-white hover:bg-white/10 active:scale-95 transition">
+            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+          </button>
+
+          <button id="seek-fwd-btn" type="button" title="Avanzar 10 segundos" class="hidden md:inline-flex p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/5 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11.933 12.8a1 1 0 000-1.6L6.6 7.2A1 1 0 005 8v8a1 1 0 001.6.8l5.333-4zM19.933 12.8a1 1 0 000-1.6l-5.333-4A1 1 0 0013 8v8a1 1 0 001.6.8l5.333-4z"/></svg>
+          </button>
+
+          <button id="repeat-btn" type="button" title="Repetir (desactivado / lista / canción)" class="hidden sm:inline-flex p-2 rounded-xl text-slate-400 hover:text-white transition relative">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            <span id="repeat-one-badge" class="hidden absolute -top-0.5 -right-0.5 text-[9px] font-bold bg-indigo-500 text-white rounded-full px-1">1</span>
+          </button>
+
+          <button id="loop-track-btn" type="button" title="Bucle de esta canción" aria-label="Bucle de esta canción" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-white transition flex items-center gap-1">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            <span>Bucle</span>
+          </button>
+
+          <button id="lyrics-drawer-btn" type="button" title="Ver o editar letra de la canción" aria-label="Letra de la canción" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-white transition flex items-center gap-1">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            <span>Letra</span>
+          </button>
+        </div>
+
+        <!-- Volumen y cola de reproducción -->
+        <div class="hidden sm:flex items-center justify-end gap-2.5 w-1/3">
+          <button id="mute-btn" type="button" title="Silenciar / activar sonido" class="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/5 transition">
+            <svg id="vol-high-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/></svg>
+            <svg id="vol-mute-icon" class="w-4 h-4 hidden text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/><path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/></svg>
+          </button>
+
+          <input
+            id="volume-slider"
+            type="range"
+            min="0"
+            max="100"
+            value="85"
+            aria-label="Volumen"
+            class="music-slider w-24 rounded-full"
+            style="background: linear-gradient(to right, #818cf8 85%, rgba(255,255,255,0.12) 85%);"
+          />
+
+          <button id="queue-drawer-btn" type="button" title="Cola de reproducción" class="px-2.5 py-1.5 rounded-xl bg-surface-800 hover:bg-surface-700 border border-white/10 text-xs font-medium flex items-center gap-1.5 transition">
+            <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h10m-10 4h7"/></svg>
+            <span id="queue-count-badge">0</span>
+          </button>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Panel deslizante de cola de reproducción -->
+    <div id="queue-drawer" class="fixed inset-y-0 right-0 z-50 w-full max-w-sm bg-surface-900 border-l border-white/10 shadow-2xl transform translate-x-full transition-transform duration-200 flex flex-col pt-safe pb-28">
+      <div class="p-4 border-b border-white/10 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-base">Cola de reproducción</h3>
+          <p id="queue-subtitle" class="text-xs text-slate-400">0 canciones en cola</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="clear-queue-btn" type="button" class="text-xs text-rose-400 hover:text-rose-300 px-2 py-1 rounded-lg hover:bg-white/5">Limpiar</button>
+          <button id="close-queue-btn" type="button" class="p-1.5 rounded-lg bg-surface-800 hover:bg-surface-700 text-slate-300">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+      <div id="queue-list" class="flex-1 overflow-y-auto p-3 space-y-1.5"></div>
+    </div>
+
+    <!-- Panel deslizante de letra de la canción actual -->
+    <div id="lyrics-drawer" class="fixed inset-y-0 right-0 z-50 w-full max-w-md bg-surface-900 border-l border-white/10 shadow-2xl transform translate-x-full transition-transform duration-200 flex flex-col pt-safe pb-32">
+      <div class="p-4 border-b border-white/10 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h3 id="lyrics-drawer-title" class="font-bold text-base truncate">Letra de la canción</h3>
+          <p id="lyrics-drawer-subtitle" class="text-xs text-slate-400 truncate">Seleccioná una canción</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="edit-lyrics-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 text-xs font-semibold">Editar letra</button>
+          <button id="close-lyrics-btn" type="button" class="p-2 rounded-lg bg-surface-800 hover:bg-surface-700 text-slate-300">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+      <div id="lyrics-content-box" class="flex-1 overflow-y-auto p-5"></div>
+    </div>
+
+    <!-- Modal genérico para editar metadatos, crear listas o confirmaciones -->
+    <div id="modal-backdrop" class="fixed inset-0 z-[70] bg-black/70 backdrop-blur-xs hidden items-center justify-center p-4">
+      <div id="modal-card" class="bg-surface-900 border border-white/15 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 animate-fade-in">
+        <div class="flex items-center justify-between">
+          <h3 id="modal-title" class="text-lg font-bold"></h3>
+          <button id="modal-close-btn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div id="modal-body" class="space-y-3 text-sm"></div>
+        <div id="modal-footer" class="flex items-center justify-end gap-2 pt-2"></div>
+      </div>
+    </div>
+
+    <!-- Inputs ocultos para importar archivos individuales, múltiples o carpetas -->
+    <input
+      id="file-input"
+      type="file"
+      multiple
+      accept="audio/*,.mp3,.wav,.flac,.m4a,.aac,.ogg,.opus,.aiff,.aif"
+      class="hidden"
+    />
+    <input
+      id="folder-input"
+      type="file"
+      multiple
+      webkitdirectory
+      directory
+      class="hidden"
+    />
+    <input
+      id="backup-file-input"
+      type="file"
+      accept=".json,application/json"
+      class="hidden"
+    />
+  </div>
+
+  <!-- Elemento de audio HTML5 nativo -->
+  <audio id="audio-element" preload="metadata"></audio>
+
+  <script>
+    /**
+     * =========================================================================
+     * MY MUSIC — REPRODUCTOR MUSICAL PERSONAL Y OFFLINE
+     * Filosofía: LA MÚSICA LA PONGO YO. MY MUSIC SOLAMENTE LA REPRODUCE.
+     * No hay canciones inventadas, ni streaming, ni audio generado artificialmente.
+     * =========================================================================
+     */
+
+    // =========================================================================
+    // 1. CONFIGURACIÓN Y CONSTANTES
+    // =========================================================================
+    const APP_CONFIG = {
+      dbName: 'MyMusicPersonalDB',
+      dbVersion: 1,
+      stores: {
+        tracks: 'tracks',       // Metadatos y referencias de canciones
+        blobs: 'audioBlobs',    // Archivos originales de audio (Blob/ArrayBuffer)
+        playlists: 'playlists', // Listas de reproducción personalizadas
+        settings: 'settings'    // Preferencias y estado persistente
+      },
+      supportedExtensions: [
+        'mp3', 'wav', 'flac', 'm4a', 'aac', 'ogg', 'opus', 'aiff', 'aif'
+      ],
+      supportedMimePrefixes: [
+        'audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/wave', 'audio/x-wav',
+        'audio/flac', 'audio/x-flac', 'audio/mp4', 'audio/m4a', 'audio/x-m4a',
+        'audio/aac', 'audio/aacp', 'audio/ogg', 'audio/opus', 'audio/aiff', 'audio/x-aiff'
+      ],
+      maxRecentTracks: 30
+    };
+
+    // =========================================================================
+    // 2. BASE DE DATOS LOCAL (IndexedDB)
+    // =========================================================================
+    const LocalDatabase = (() => {
+      let dbInstance = null;
+
+      function open() {
+        return new Promise((resolve, reject) => {
+          if (dbInstance) return resolve(dbInstance);
+
+          if (!('indexedDB' in window)) {
+            return reject(new Error('Este navegador no soporta IndexedDB para guardar tu biblioteca offline.'));
+          }
+
+          const request = indexedDB.open(APP_CONFIG.dbName, APP_CONFIG.dbVersion);
+
+          request.onupgradeneeded = (event) => {
+            const db = event.target.result;
+
+            if (!db.objectStoreNames.contains(APP_CONFIG.stores.tracks)) {
+              const trackStore = db.createObjectStore(APP_CONFIG.stores.tracks, { keyPath: 'id' });
+              trackStore.createIndex('title', 'title', { unique: false });
+              trackStore.createIndex('artist', 'artist', { unique: false });
+              trackStore.createIndex('album', 'album', { unique: false });
+              trackStore.createIndex('addedAt', 'addedAt', { unique: false });
+              trackStore.createIndex('hash', 'hash', { unique: false });
+            }
+
+            if (!db.objectStoreNames.contains(APP_CONFIG.stores.blobs)) {
+              db.createObjectStore(APP_CONFIG.stores.blobs, { keyPath: 'id' });
+            }
+
+            if (!db.objectStoreNames.contains(APP_CONFIG.stores.playlists)) {
+              db.createObjectStore(APP_CONFIG.stores.playlists, { keyPath: 'id' });
+            }
+
+            if (!db.objectStoreNames.contains(APP_CONFIG.stores.settings)) {
+              db.createObjectStore(APP_CONFIG.stores.settings, { keyPath: 'key' });
+            }
+          };
+
+          request.onsuccess = (event) => {
+            dbInstance = event.target.result;
+            dbInstance.onversionchange = () => {
+              dbInstance.close();
+              dbInstance = null;
+            };
+            resolve(dbInstance);
+          };
+
+          request.onerror = () => {
+            reject(new Error('No se pudo abrir la base de datos local de MY MUSIC.'));
+          };
+        });
+      }
+
+      async function tx(storeName, mode, callback) {
+        const db = await open();
+        return new Promise((resolve, reject) => {
+          const transaction = db.transaction(storeName, mode);
+          const store = transaction.objectStore(storeName);
+          let result;
+
+          transaction.oncomplete = () => resolve(result);
+          transaction.onerror = () => {
+            const err = transaction.error;
+            if (err && err.name === 'QuotaExceededError') {
+              reject(new Error('Se alcanzó el límite de espacio de almacenamiento del navegador. Eliminá canciones o respaldá y limpiá espacio.'));
+            } else {
+              reject(err || new Error('Error en la transacción de base de datos local.'));
+            }
+          };
+          transaction.onabort = () => reject(transaction.error || new Error('Transacción cancelada.'));
+
+          try {
+            result = callback(store);
+          } catch (e) {
+            reject(e);
+          }
+        });
+      }
+
+      function promisifyRequest(req) {
+        return new Promise((resolve, reject) => {
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      return {
+        async getAllTracks() {
+          return tx(APP_CONFIG.stores.tracks, 'readonly', (store) => promisifyRequest(store.getAll()));
+        },
+        async saveTrackWithBlob(trackMeta, audioBlob) {
+          const db = await open();
+          return new Promise((resolve, reject) => {
+            const transaction = db.transaction([APP_CONFIG.stores.tracks, APP_CONFIG.stores.blobs], 'readwrite');
+            transaction.oncomplete = () => resolve();
+            transaction.onerror = () => {
+              const err = transaction.error;
+              if (err && err.name === 'QuotaExceededError') {
+                reject(new Error('Espacio insuficiente en el navegador para guardar este archivo de audio.'));
+              } else {
+                reject(err || new Error('Error guardando canción y archivo de audio.'));
+              }
+            };
+            transaction.objectStore(APP_CONFIG.stores.tracks).put(trackMeta);
+            transaction.objectStore(APP_CONFIG.stores.blobs).put({
+              id: trackMeta.id,
+              blob: audioBlob,
+              size: audioBlob.size,
+              type: audioBlob.type
+            });
+          });
+        },
+        async updateTrack(trackMeta) {
+          return tx(APP_CONFIG.stores.tracks, 'readwrite', (store) => promisifyRequest(store.put(trackMeta)));
+        },
+        async deleteTrack(trackId) {
+          const db = await open();
+          return new Promise((resolve, reject) => {
+            const transaction = db.transaction([APP_CONFIG.stores.tracks, APP_CONFIG.stores.blobs], 'readwrite');
+            transaction.oncomplete = () => resolve();
+            transaction.onerror = () => reject(transaction.error || new Error('Error al eliminar canción.'));
+            transaction.objectStore(APP_CONFIG.stores.tracks).delete(trackId);
+            transaction.objectStore(APP_CONFIG.stores.blobs).delete(trackId);
+          });
+        },
+        async getAudioBlob(trackId) {
+          const record = await tx(APP_CONFIG.stores.blobs, 'readonly', (store) => promisifyRequest(store.get(trackId)));
+          return record ? record.blob : null;
+        },
+        async getAllPlaylists() {
+          return tx(APP_CONFIG.stores.playlists, 'readonly', (store) => promisifyRequest(store.getAll()));
+        },
+        async savePlaylist(playlist) {
+          return tx(APP_CONFIG.stores.playlists, 'readwrite', (store) => promisifyRequest(store.put(playlist)));
+        },
+        async deletePlaylist(playlistId) {
+          return tx(APP_CONFIG.stores.playlists, 'readwrite', (store) => promisifyRequest(store.delete(playlistId)));
+        },
+        async getSetting(key) {
+          const rec = await tx(APP_CONFIG.stores.settings, 'readonly', (store) => promisifyRequest(store.get(key)));
+          return rec ? rec.value : undefined;
+        },
+        async setSetting(key, value) {
+          return tx(APP_CONFIG.stores.settings, 'readwrite', (store) => promisifyRequest(store.put({ key, value })));
+        },
+        async clearAllLibraryData() {
+          const db = await open();
+          return new Promise((resolve, reject) => {
+            const transaction = db.transaction(
+              [APP_CONFIG.stores.tracks, APP_CONFIG.stores.blobs, APP_CONFIG.stores.playlists],
+              'readwrite'
+            );
+            transaction.oncomplete = () => resolve();
+            transaction.onerror = () => reject(transaction.error || new Error('No se pudo limpiar la biblioteca.'));
+            transaction.objectStore(APP_CONFIG.stores.tracks).clear();
+            transaction.objectStore(APP_CONFIG.stores.blobs).clear();
+            transaction.objectStore(APP_CONFIG.stores.playlists).clear();
+          });
+        },
+        async estimateStorage() {
+          let quota = null;
+          let usage = null;
+          if (navigator.storage && navigator.storage.estimate) {
+            try {
+              const est = await navigator.storage.estimate();
+              quota = est.quota || null;
+              usage = est.usage || null;
+            } catch (_) {}
+          }
+          const tracks = await this.getAllTracks();
+          const libraryBytes = tracks.reduce((acc, t) => acc + (Number(t.size) || 0), 0);
+          return { libraryBytes, usage, quota, trackCount: tracks.length };
+        }
+      };
+    })();
+
+    // =========================================================================
+    // 3. EXTRACCIÓN DE METADATOS Y VALIDACIÓN DE ARCHIVOS REALES
+    // =========================================================================
+    const MetadataExtractor = (() => {
+      function getExtension(filename = '') {
+        const parts = filename.toLowerCase().split('.');
+        return parts.length > 1 ? parts.pop() : '';
+      }
+
+      function isLikelyAudioFile(file) {
+        if (!file || file.size === 0) return false;
+        const ext = getExtension(file.name);
+        const mime = (file.type || '').toLowerCase();
+        const validExt = APP_CONFIG.supportedExtensions.includes(ext);
+        const validMime = mime.startsWith('audio/') || APP_CONFIG.supportedMimePrefixes.includes(mime);
+        return validExt || validMime;
+      }
+
+      async function computeFileHash(file) {
+        // Hash rápido y determinista sobre cabecera, cola y tamaño para evitar duplicados reales
+        const chunkSize = 65536;
+        const head = await file.slice(0, Math.min(file.size, chunkSize)).arrayBuffer();
+        const tailStart = Math.max(0, file.size - chunkSize);
+        const tail = await file.slice(tailStart, file.size).arrayBuffer();
+
+        const combined = new Uint8Array(head.byteLength + tail.byteLength + 16);
+        combined.set(new Uint8Array(head), 0);
+        combined.set(new Uint8Array(tail), head.byteLength);
+        const view = new DataView(combined.buffer);
+        view.setFloat64(combined.length - 16, file.size);
+
+        if (window.crypto && window.crypto.subtle) {
+          const digest = await crypto.subtle.digest('SHA-256', combined);
+          return Array.from(new Uint8Array(digest))
+            .map((b) => b.toString(16).padStart(2, '0'))
+            .join('');
+        }
+        return `${file.size}_${file.lastModified}_${file.name}`;
+      }
+
+      function probeAudioDuration(file) {
+        return new Promise((resolve, reject) => {
+          const audio = document.createElement('audio');
+          const url = URL.createObjectURL(file);
+          let settled = false;
+
+          const cleanup = () => {
+            audio.removeAttribute('src');
+            audio.load();
+            URL.revokeObjectURL(url);
+          };
+
+          const timer = setTimeout(() => {
+            if (!settled) {
+              settled = true;
+              cleanup();
+              reject(new Error('Tiempo de espera agotado al comprobar el archivo de audio.'));
+            }
+          }, 8000);
+
+          audio.onloadedmetadata = () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+            cleanup();
+            resolve(duration);
+          };
+
+          audio.onerror = () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            cleanup();
+            reject(new Error('El navegador no pudo decodificar este archivo o está dañado.'));
+          };
+
+          audio.preload = 'metadata';
+          audio.src = url;
+        });
+      }
+
+      function decodeText(bytes, encoding = 'utf-8') {
+        try {
+          return new TextDecoder(encoding, { fatal: false }).decode(bytes).replace(/\0/g, '').trim();
+        } catch (_) {
+          return new TextDecoder('utf-8', { fatal: false }).decode(bytes).replace(/\0/g, '').trim();
+        }
+      }
+
+      function parseId3v1(bytes) {
+        if (bytes.length < 128) return null;
+        const offset = bytes.length - 128;
+        const tag = decodeText(bytes.subarray(offset, offset + 3), 'latin1');
+        if (tag !== 'TAG') return null;
+        return {
+          title: decodeText(bytes.subarray(offset + 3, offset + 33), 'latin1'),
+          artist: decodeText(bytes.subarray(offset + 33, offset + 63), 'latin1'),
+          album: decodeText(bytes.subarray(offset + 63, offset + 93), 'latin1'),
+          coverDataUrl: null
+        };
+      }
+
+      function decodeId3FrameText(data) {
+        if (!data || data.length < 2) return '';
+        const encByte = data[0];
+        const body = data.subarray(1);
+        if (encByte === 0) return decodeText(body, 'latin1');
+        if (encByte === 1 || encByte === 2) return decodeText(body, 'utf-16le');
+        return decodeText(body, 'utf-8');
+      }
+
+      function parseApicFrame(data) {
+        if (!data || data.length < 4) return null;
+        const encByte = data[0];
+        let pos = 1;
+        let mime = '';
+        while (pos < data.length && data[pos] !== 0) {
+          mime += String.fromCharCode(data[pos]);
+          pos++;
+        }
+        pos++; // saltar terminador MIME
+        if (pos >= data.length) return null;
+        pos++; // saltar tipo de imagen (picture type)
+
+        // Saltar descripción según codificación
+        if (encByte === 0 || encByte === 3) {
+          while (pos < data.length && data[pos] !== 0) pos++;
+          pos++;
+        } else {
+          while (pos + 1 < data.length && !(data[pos] === 0 && data[pos + 1] === 0)) pos += 2;
+          pos += 2;
+        }
+
+        if (pos >= data.length) return null;
+        const imgBytes = data.subarray(pos);
+        const blob = new Blob([imgBytes], { type: mime || 'image/jpeg' });
+        return blob;
+      }
+
+      function parseId3v2(bytes) {
+        if (bytes.length < 10) return null;
+        if (bytes[0] !== 0x49 || bytes[1] !== 0x44 || bytes[2] !== 0x33) return null; // "ID3"
+        const major = bytes[3];
+        const size =
+          ((bytes[6] & 0x7f) << 21) |
+          ((bytes[7] & 0x7f) << 14) |
+          ((bytes[8] & 0x7f) << 7) |
+          (bytes[9] & 0x7f);
+
+        const end = Math.min(bytes.length, 10 + size);
+        let pos = 10;
+        let title = '';
+        let artist = '';
+        let album = '';
+        let lyrics = '';
+        let coverBlob = null;
+
+        while (pos + 10 <= end) {
+          const frameId = decodeText(bytes.subarray(pos, pos + 4), 'latin1');
+          if (!frameId || !/^[A-Z0-9]{4}$/.test(frameId)) break;
+
+          const frameSize =
+            major === 4
+              ? ((bytes[pos + 4] & 0x7f) << 21) |
+                ((bytes[pos + 5] & 0x7f) << 14) |
+                ((bytes[pos + 6] & 0x7f) << 7) |
+                (bytes[pos + 7] & 0x7f)
+              : ((bytes[pos + 4] << 24) |
+                 (bytes[pos + 5] << 16) |
+                 (bytes[pos + 6] << 8) |
+                 bytes[pos + 7]) >>> 0;
+
+          const frameStart = pos + 10;
+          const frameEnd = Math.min(end, frameStart + frameSize);
+          if (frameEnd <= frameStart) break;
+
+          const frameData = bytes.subarray(frameStart, frameEnd);
+
+          if (frameId === 'TIT2') title = decodeId3FrameText(frameData);
+          else if (frameId === 'TPE1') artist = decodeId3FrameText(frameData);
+          else if (frameId === 'TALB') album = decodeId3FrameText(frameData);
+          else if (frameId === 'USLT' && !lyrics) {
+            lyrics = parseUsltFrame(frameData);
+          } else if (frameId === 'APIC' && !coverBlob) coverBlob = parseApicFrame(frameData);
+
+          pos = frameEnd;
+        }
+
+        if (!title && !artist && !album && !lyrics && !coverBlob) return null;
+        return { title, artist, album, lyrics, coverBlob };
+      }
+
+      function parseUsltFrame(data) {
+        if (!data || data.length < 5) return '';
+        const encByte = data[0];
+        let pos = 4; // saltar codificación (1 byte) + idioma (3 bytes)
+        if (encByte === 0 || encByte === 3) {
+          while (pos < data.length && data[pos] !== 0) pos++;
+          pos++;
+        } else {
+          while (pos + 1 < data.length && !(data[pos] === 0 && data[pos + 1] === 0)) pos += 2;
+          pos += 2;
+        }
+        if (pos >= data.length) return '';
+        const body = data.subarray(pos);
+        if (encByte === 0) return decodeText(body, 'latin1');
+        if (encByte === 1 || encByte === 2) return decodeText(body, 'utf-16le');
+        return decodeText(body, 'utf-8');
+      }
+
+      async function blobToDataUrl(blob) {
+/* ... existing code ... -->
+      async function extractMetadata(file) {
+        const cleanFilename = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Canción sin título';
+        let title = cleanFilename;
+        let artist = 'Artista desconocido';
+        let album = 'Álbum desconocido';
+        let lyrics = '';
+        let coverDataUrl = null;
+
+        try {
+          const headerSlice = await file.slice(0, Math.min(file.size, 3 * 1024 * 1024)).arrayBuffer();
+          const headerBytes = new Uint8Array(headerSlice);
+          const id3v2 = parseId3v2(headerBytes);
+
+          if (id3v2) {
+            if (id3v2.title) title = id3v2.title;
+            if (id3v2.artist) artist = id3v2.artist;
+            if (id3v2.album) album = id3v2.album;
+            if (id3v2.lyrics) lyrics = id3v2.lyrics;
+            if (id3v2.coverBlob) coverDataUrl = await blobToDataUrl(id3v2.coverBlob);
+          } else {
+/* ... existing code ... -->
+        return { title, artist, album, lyrics, coverDataUrl };
+      }
+/* ... existing code ... -->
+          const record = {
+            id,
+            title: meta.title,
+            artist: meta.artist,
+            album: meta.album,
+            lyrics: meta.lyrics || '',
+            coverDataUrl: meta.coverDataUrl,
+            duration,
+/* ... existing code ... -->
+      updatePlayerUI();
+      renderQueueDrawer();
+      renderLyricsDrawer();
+
+      try {
+/* ... existing code ... -->
+      const isSingleTrackLoop = AppState.repeatMode === 'one';
+      AudioEngine.element.loop = isSingleTrackLoop;
+      const loopTrackBtn = document.getElementById('loop-track-btn');
+      if (loopTrackBtn) {
+        loopTrackBtn.setAttribute('aria-pressed', String(isSingleTrackLoop));
+        loopTrackBtn.className = `px-2.5 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1 ${
+          isSingleTrackLoop
+            ? 'text-indigo-300 bg-indigo-500/20 border border-indigo-500/40'
+            : 'text-slate-400 hover:text-white border border-transparent'
+        }`;
+      }
+
+      const lyricsBtn = document.getElementById('lyrics-drawer-btn');
+      if (lyricsBtn) {
+        const hasLyrics = Boolean(track && track.lyrics && track.lyrics.trim());
+        lyricsBtn.className = `px-2.5 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1 ${
+          hasLyrics
+            ? 'text-indigo-300 bg-indigo-500/15 border border-indigo-500/30'
+            : 'text-slate-400 hover:text-white border border-transparent'
+        }`;
+      }
+    }
+
+    function renderLyricsDrawer() {
+      const titleEl = document.getElementById('lyrics-drawer-title');
+      const subEl = document.getElementById('lyrics-drawer-subtitle');
+      const box = document.getElementById('lyrics-content-box');
+      const editBtn = document.getElementById('edit-lyrics-btn');
+      if (!box) return;
+
+      const track = getTrackById(AppState.currentTrackId);
+      if (!track) {
+        titleEl.textContent = 'Letra de la canción';
+        subEl.textContent = 'Ninguna canción reproduciéndose';
+        editBtn.classList.add('hidden');
+        box.innerHTML = `<p class="text-xs text-slate-400 text-center py-10">Reproducí una canción de tu biblioteca para ver o cargar su letra.</p>`;
+        return;
+      }
+
+      titleEl.textContent = track.title;
+      subEl.textContent = `${track.artist} · ${track.album}`;
+      editBtn.classList.remove('hidden');
+
+      const text = (track.lyrics || '').trim();
+      if (!text) {
+        box.innerHTML = `
+          <div class="text-center py-10 space-y-3">
+            <p class="text-sm font-medium text-slate-200">Este archivo no trae letra incrustada</p>
+            <p class="text-xs text-slate-400 leading-relaxed">MY MUSIC no inventa ni descarga letras de Internet. Podés pegar o escribir la letra real de esta canción y quedará guardada localmente en tu dispositivo.</p>
+            <button id="empty-add-lyrics-btn" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition">
+              Agregar letra manualmente
+            </button>
+          </div>
+        `;
+        const btn = document.getElementById('empty-add-lyrics-btn');
+        if (btn) btn.addEventListener('click', () => openEditLyricsModal(track.id));
+        return;
+      }
+
+      box.innerHTML = `<div class="whitespace-pre-line text-sm sm:text-base leading-relaxed text-slate-100 font-medium">${escapeHtml(text)}</div>`;
+    }
+
+    function openEditLyricsModal(trackId) {
+      const track = getTrackById(trackId);
+      if (!track) return;
+
+      ModalUI.open({
+        title: `Letra · ${track.title}`,
+        bodyHtml: `
+          <div class="space-y-2">
+            <label class="block text-xs text-slate-400">Pegá o escribí la letra de esta canción (se guarda offline en tu biblioteca)</label>
+            <textarea id="edit-lyrics-textarea" rows="10" placeholder="Escribí o pegá aquí la letra..." class="w-full px-3 py-2.5 rounded-xl bg-surface-850 border border-white/15 text-sm outline-none focus:border-indigo-500 resize-y">${escapeHtml(track.lyrics || '')}</textarea>
+          </div>
+        `,
+        buttons: [
+          { label: 'Cancelar', onClick: (close) => close() },
+          {
+            label: 'Guardar letra',
+            className: 'px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold transition',
+            onClick: async (close) => {
+              track.lyrics = document.getElementById('edit-lyrics-textarea').value.trim();
+              await LocalDatabase.updateTrack(track);
+              updatePlayerUI();
+              renderLyricsDrawer();
+              close();
+              showToast('Letra guardada en tu biblioteca local.', 'success');
+            }
+          }
+        ]
+      });
+    }
+/* ... existing code ... -->
+      // Menú móvil
+      document.getElementById('mobile-menu-btn').addEventListener('click', openMobileSidebar);
+      document.getElementById('close-sidebar-btn').addEventListener('click', closeMobileSidebar);
+      document.getElementById('sidebar-overlay').addEventListener('click', closeMobileSidebar);
+/* ... existing code ... -->
+      // Cola de reproducción lateral
+      const queueDrawer = document.getElementById('queue-drawer');
+      const lyricsDrawer = document.getElementById('lyrics-drawer');
+
+      document.getElementById('queue-drawer-btn').addEventListener('click', () => {
+        lyricsDrawer.classList.add('translate-x-full');
+        queueDrawer.classList.toggle('translate-x-full');
+      });
+      document.getElementById('close-queue-btn').addEventListener('click', () => {
+        queueDrawer.classList.add('translate-x-full');
+      });
+
+      // Panel lateral de letra
+      document.getElementById('lyrics-drawer-btn').addEventListener('click', () => {
+        queueDrawer.classList.add('translate-x-full');
+        renderLyricsDrawer();
+        lyricsDrawer.classList.toggle('translate-x-full');
+      });
+      document.getElementById('close-lyrics-btn').addEventListener('click', () => {
+        lyricsDrawer.classList.add('translate-x-full');
+      });
+      document.getElementById('edit-lyrics-btn').addEventListener('click', () => {
+        if (AppState.currentTrackId) openEditLyricsModal(AppState.currentTrackId);
+      });
+      document.getElementById('clear-queue-btn').addEventListener('click', () => {
+/* ... existing code ... -->
